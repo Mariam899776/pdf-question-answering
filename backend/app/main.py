@@ -28,6 +28,8 @@ SAMPLE_DIR = os.path.join(os.path.dirname(__file__), "..", "samples")
 
 
 def workspace(x_workspace: str | None) -> str:
+    # There are no accounts here. A random id made by the browser is the whole identity,
+    # so one visitor can only reach the documents uploaded with their own id.
     if not x_workspace or not WS_RE.match(x_workspace):
         raise HTTPException(400, "Missing or invalid X-Workspace header.")
     db.touch_workspace(x_workspace)
@@ -40,6 +42,7 @@ def client_ip(request: Request) -> str:
 
 
 def limit(request: Request, bucket: str, n: int):
+    # Separate buckets for uploads and questions, so a burst of one cannot lock out the other.
     if not limiter.allow(f"{bucket}:{client_ip(request)}", n):
         raise HTTPException(429, "Too many requests. Please wait a moment.")
 

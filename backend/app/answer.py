@@ -12,11 +12,15 @@ from .synonyms import expand
 from .text import sentences, tokenize
 
 MIN_CONFIDENCE = 0.4
-MIN_COVERAGE = 0.5      # fraction of question terms that must appear in the best passage
+# The share of the question's words that must appear in the best passage before it is
+# used at all. Below this the answer is the honest not found message instead of a guess.
+MIN_COVERAGE = 0.5
 NOT_FOUND = "I couldn't find that in your documents. Try rephrasing, or upload a document that covers it."
 
 
 def _weights(corpus, q_terms):
+    # A word that appears in every passage tells us nothing, so it gets a small weight.
+    # A rare word gets a large one. This is what makes the ranking useful.
     n = len(corpus) or 1
     df = Counter()
     for c in corpus:
