@@ -124,6 +124,10 @@ Median query time is a few milliseconds for a 4-page document.
 
 Each browser sends a random `X-Workspace` id; documents and history are scoped to it.
 
+## Architecture
+
+![Architecture](docs/architecture.png)
+
 ## How this was built
 
 I chose the idea, wrote the requirements and decided what shipped.
