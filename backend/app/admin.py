@@ -52,6 +52,23 @@ def require_admin(x_admin_token: str | None = Header(None)):
     return th
 
 
+def _is_loopback(host: str) -> bool:
+    """True when the request comes from this machine itself."""
+    return host in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+
+def first_admin_allowed(request: Request, setup_token: str = "") -> bool:
+    """May this request create the very first admin password?
+
+    From the machine itself: yes, so a fresh clone works out of the box. From anywhere
+    else: only with the deployment's ADMIN_SETUP_TOKEN.
+    """
+    if _is_loopback(_ip(request)):
+        return True
+    expected = os.environ.get("ADMIN_SETUP_TOKEN", "")
+    given = (setup_token or "").strip()
+    return bool(expected) and hmac.compare_digest(expected.encode(), given.encode())
+
+
 class Password(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
@@ -74,8 +91,7 @@ def setup(body: SetupPassword, request: Request):
     Without the token, the first visitor of a fresh deployment could make themselves the
     admin. ADMIN_SETUP_TOKEN is set in the environment, typed into the form once, then removed.
     """
-    expected = os.environ.get("ADMIN_SETUP_TOKEN", "")
-    if not expected or not hmac.compare_digest(expected.encode(), body.setup_token.strip().encode()):
+    if not first_admin_allowed(request, body.setup_token):
         raise HTTPException(403, "This deployment has no admin yet. Set ADMIN_SETUP_TOKEN and enter it to create one.")
     if len(body.password) < 8:
         raise HTTPException(400, "Password must be at least 8 characters.")

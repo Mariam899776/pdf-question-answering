@@ -74,3 +74,21 @@ def test_client_ip_uses_the_last_forwarded_hop():
         assert fn(Req({"x-forwarded-for": "1.2.3.4, 203.0.113.9"})) == "203.0.113.9"
         assert fn(Req({"x-forwarded-for": "203.0.113.9"})) == "203.0.113.9"
         assert fn(Req({})) == "10.0.0.7"
+
+
+def test_only_this_machine_may_create_the_first_admin(monkeypatch):
+    from app.admin import first_admin_allowed
+
+    class Req:
+        def __init__(self, host, headers=None):
+            self.client = type("C", (), {"host": host})()
+            self.headers = headers or {}
+
+    monkeypatch.delenv("ADMIN_SETUP_TOKEN", raising=False)
+    assert first_admin_allowed(Req("127.0.0.1"), "") is True
+    assert first_admin_allowed(Req("::1"), "") is True
+    assert first_admin_allowed(Req("203.0.113.9"), "") is False
+
+    monkeypatch.setenv("ADMIN_SETUP_TOKEN", "deploy-token")
+    assert first_admin_allowed(Req("203.0.113.9"), "deploy-token") is True
+    assert first_admin_allowed(Req("203.0.113.9"), "wrong") is False
