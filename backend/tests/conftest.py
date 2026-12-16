@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("ASKDOCS_DB", str(tmp_path / "t.db"))
+    monkeypatch.setenv("ADMIN_SETUP_TOKEN", "test-setup-token")
     from app import config, db, main
     monkeypatch.setattr(config, "DB_PATH", str(tmp_path / "t.db"))
     monkeypatch.setattr(config, "LLM_API_KEY", "")

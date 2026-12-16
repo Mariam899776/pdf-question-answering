@@ -37,8 +37,14 @@ def workspace(x_workspace: str | None) -> str:
 
 
 def client_ip(request: Request) -> str:
+    # The proxy in front of the app appends the caller's address to x-forwarded-for, so the
+    # last entry is the one it saw. A caller can type anything in front of it.
     fwd = request.headers.get("x-forwarded-for")
-    return fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "?")
+    if fwd:
+        parts = [p.strip() for p in fwd.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
+    return request.client.host if request.client else "?"
 
 
 def limit(request: Request, bucket: str, n: int):

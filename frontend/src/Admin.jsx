@@ -24,6 +24,7 @@ function Login({ onDone }) {
   const [configured, setConfigured] = useState(null)
   const [pw, setPw] = useState('')
   const [pw2, setPw2] = useState('')
+  const [setupToken, setSetupToken] = useState('')
   const [err, setErr] = useState('')
   useEffect(() => { call('/status').then((s) => setConfigured(s.configured)).catch((e) => setErr(e.message)) }, [])
   async function submit(e) {
@@ -31,7 +32,7 @@ function Login({ onDone }) {
     setErr('')
     if (!configured && pw !== pw2) return setErr('Passwords do not match.')
     try {
-      const r = await call(configured ? '/login' : '/setup', { method: 'POST', body: JSON.stringify({ password: pw }) })
+      const r = await call(configured ? '/login' : '/setup', { method: 'POST', body: JSON.stringify(configured ? { password: pw } : { password: pw, setup_token: setupToken }) })
       sessionStorage.setItem(KEY, r.token)
       onDone()
     } catch (e2) { setErr(e2.message) }
@@ -41,7 +42,8 @@ function Login({ onDone }) {
     <form className="admin-card" onSubmit={submit}>
       <div className="big-logo small">A</div>
       <h2>{configured ? 'Admin login' : 'Create the admin password'}</h2>
-      {!configured && <p className="dim">First visit: the password you choose now becomes the admin password. Choose at least 8 characters.</p>}
+      {!configured && <p className="dim">First visit: this deployment needs its ADMIN_SETUP_TOKEN, and the password you choose becomes the admin password. Choose at least 8 characters.</p>}
+      {!configured && <input type="password" placeholder="Setup token" value={setupToken} onChange={(e) => setSetupToken(e.target.value)} autoComplete="off" />}
       <input type="password" autoFocus placeholder="Password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={configured ? 'current-password' : 'new-password'} />
       {!configured && <input type="password" placeholder="Repeat password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" />}
       {err && <div className="form-err">{err}</div>}

@@ -75,7 +75,7 @@ Optional LLM mode (any OpenAI-compatible endpoint):
 
 ## Admin page
 
-Open `/#/admin`. On the **first visit, the password you type becomes the admin password** (stored as a salted PBKDF2 hash; the setup endpoint closes itself afterwards, so nobody can take over later). Login is rate limited and uses a 12-hour session token.
+Open `/#/admin`. On a fresh deployment the **first admin password is only accepted together with the `ADMIN_SETUP_TOKEN` environment variable**, so the first visitor cannot claim the admin page (the password is stored as a salted PBKDF2 hash and the setup endpoint closes itself afterwards). Login is rate limited and uses a 12-hour session token.
 
 The dashboard shows visitors, documents, questions per day, answer vs refusal rate, average latency and confidence, the **questions the system could not answer** (what documents your users are missing), recent questions, and lets you delete a visitor's data. It never shows document text.
 

@@ -1,6 +1,7 @@
 """Admin area: first-run password, session tokens, usage statistics. No document text is ever exposed."""
 import hashlib
 import hmac
+import os
 import secrets
 import sqlite3
 import time
@@ -22,8 +23,13 @@ def _hash(password: str, salt: str) -> str:
 
 
 def _ip(request: Request) -> str:
+    # Only the entry the proxy appended is used, so the caller cannot pick their own key.
     fwd = request.headers.get("x-forwarded-for")
-    return fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "?")
+    if fwd:
+        parts = [p.strip() for p in fwd.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
+    return request.client.host if request.client else "?"
 
 
 def _new_session() -> str:
@@ -50,6 +56,10 @@ class Password(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
 
+class SetupPassword(Password):
+    setup_token: str = Field(default="", max_length=200)
+
+
 @router.get("/status")
 def status():
     with db.tx() as c:
@@ -58,8 +68,15 @@ def status():
 
 
 @router.post("/setup", status_code=201)
-def setup(body: Password, request: Request):
-    """First visit only: whoever sets the password first becomes the admin. Afterwards this endpoint is closed."""
+def setup(body: SetupPassword, request: Request):
+    """Create the admin password once, and only with the deployment's setup token.
+
+    Without the token, the first visitor of a fresh deployment could make themselves the
+    admin. ADMIN_SETUP_TOKEN is set in the environment, typed into the form once, then removed.
+    """
+    expected = os.environ.get("ADMIN_SETUP_TOKEN", "")
+    if not expected or not hmac.compare_digest(expected.encode(), body.setup_token.strip().encode()):
+        raise HTTPException(403, "This deployment has no admin yet. Set ADMIN_SETUP_TOKEN and enter it to create one.")
     if len(body.password) < 8:
         raise HTTPException(400, "Password must be at least 8 characters.")
     if not login_limiter.allow("setup:" + _ip(request), 10, 300):
